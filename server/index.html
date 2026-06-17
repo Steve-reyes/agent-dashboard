@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mission Control</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --accent: #58a6ff;
+  --green: #3fb950;
+  --red: #f85149;
+  --radius: 8px;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+}
+/* sidebar */
+.sidebar {
+  width: 280px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.sidebar-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: .5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sidebar-section {
+  padding: 12px 16px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.agent-list, .convo-list {
+  list-style: none;
+  overflow-y: auto;
+  flex: 1;
+}
+.agent-list li, .convo-list li {
+  padding: 10px 16px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.agent-list li:hover, .convo-list li:hover { background: rgba(255,255,255,.05); }
+.agent-list li.active {
+  border-left-color: var(--accent);
+  background: rgba(88,166,255,.1);
+}
+.badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--border);
+  color: var(--muted);
+}
+.online { color: var(--green); }
+/* main */
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.chat-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.message {
+  max-width: 80%;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.message.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #fff;
+}
+.message.assistant {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  margin: auto;
+  font-size: 14px;
+}
+.chat-input-area {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+}
+.chat-input-area input {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}
+.chat-input-area input:focus { border-color: var(--accent); }
+.chat-input-area button {
+  padding: 10px 20px;
+  border-radius: var(--radius);
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.chat-input-area button:disabled { opacity: .4; cursor: not-allowed; }
+/* settings modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.7);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.modal h2 { font-size: 16px; margin-bottom: 16px; }
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.form-group input, .form-group select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+.btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.btn {
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 13px;
+}
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-danger { background: var(--red); color: #fff; border-color: var(--red); }
+.btn-ghost { background: transparent; color: var(--text); }
+.btn-sm { padding: 4px 8px; font-size: 11px; }
+.loading-dots::after { content: '...'; animation: dots 1.5s steps(3) infinite; }
+@keyframes dots { 0% { content: '.'; } 33% { content: '..'; } 66% { content: '...'; } }
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <div class="sidebar-header">
+    <span>⬡ mission control</span>
+    <button class="btn btn-sm btn-ghost" onclick="openSettings()">⚙</button>
+  </div>
+  <div class="sidebar-section">agents</div>
+  <ul class="agent-list" id="agentList"></ul>
+  <div class="sidebar-section">conversations</div>
+  <ul class="convo-list" id="convoList">
+    <li style="color:var(--muted);font-size:12px;justify-content:center">select an agent →</li>
+  </ul>
+</div>
+
+<div class="main">
+  <div class="chat-header">
+    <span id="currentAgentLabel">select an agent</span>
+    <span id="agentStatus" class="badge"></span>
+  </div>
+  <div class="chat-messages" id="chatMessages">
+    <div class="empty-state">select an agent and conversation to start chatting</div>
+  </div>
+  <div class="chat-input-area">
+    <input id="chatInput" placeholder="message virgo, hermes, gemini..." disabled
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}">
+    <button id="sendBtn" disabled onclick="sendMessage()">send</button>
+  </div>
+</div>
+
+<!-- settings modal -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>agent settings</h2>
+    <div id="agentListSettings"></div>
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px">
+      <button class="btn btn-sm btn-primary" onclick="addAgentForm()">+ add agent</button>
+      <div id="addAgentForm" style="display:none;margin-top:12px">
+        <div class="form-group"><label>id</label><input id="newId" placeholder="virgo"></div>
+        <div class="form-group"><label>label</label><input id="newLabel" placeholder="Virgo (OpenClaw)"></div>
+        <div class="form-group"><label>provider</label>
+          <select id="newProvider">
+            <option value="openai-like">OpenAI-compatible</option>
+            <option value="gemini">Gemini</option>
+            <option value="hermes">Hermes</option>
+          </select>
+        </div>
+        <div class="form-group"><label>base url</label><input id="newUrl" placeholder="https://api.openai.com/v1"></div>
+        <div class="form-group"><label>api key</label><input id="newKey" type="password" placeholder="sk-..."></div>
+        <div class="form-group"><label>model</label><input id="newModel" placeholder="gpt-4o"></div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" onclick="document.getElementById('addAgentForm').style.display='none'">cancel</button>
+          <button class="btn btn-primary" onclick="saveAgent()">save</button>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeSettings()">close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// State
+let agents = [];
+let conversations = [];
+let currentAgentId = null;
+let currentConvoId = null;
+let loading = false;
+let ws = null;
+
+// Init
+async function init() {
+  await loadAgents();
+  // Default agent if exists
+  if (agents.length > 0) {
+    selectAgent(agents[0].id);
+  }
+  connectWs();
+}
+init();
+
+// WebSocket
+function connectWs() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    // Only process chunks for the current conversation
+    if (data.type === 'chunk' && data.conversation_id === currentConvoId) {
+      appendChunk(data.content);
+    }
+    if (data.type === 'done' && data.conversation_id === currentConvoId) {
+      finishChunk();
+    }
+  };
+  ws.onclose = () => setTimeout(connectWs, 2000);
+}
+
+// Agents
+async function loadAgents() {
+  const res = await fetch('/api/agents');
+  agents = await res.json();
+  renderAgents();
+  renderAgentSettings();
+}
+
+function renderAgents() {
+  const ul = document.getElementById('agentList');
+  ul.innerHTML = agents.filter(a => a.enabled).map(a => `
+    <li class="${currentAgentId === a.id ? 'active' : ''}" onclick="selectAgent('${a.id}')">
+      <span>${a.label}</span>
+      <span class="badge online">●</span>
+    </li>
+  `).join('');
+}
+
+function selectAgent(id) {
+  currentAgentId = id;
+  currentConvoId = null;
+  document.getElementById('currentAgentLabel').textContent = agents.find(a => a.id === id)?.label || id;
+  document.getElementById('chatMessages').innerHTML = '<div class="empty-state">start a new conversation</div>';
+  document.getElementById('chatInput').disabled = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('chatInput').placeholder = `message ${agents.find(a => a.id === id)?.label || id}...`;
+  renderAgents();
+  loadConversations(id);
+}
+
+// Conversations
+async function loadConversations(agentId) {
+  const res = await fetch(`/api/conversations?agent_id=${agentId}`);
+  conversations = await res.json();
+  renderConvos();
+}
+
+function renderConvos() {
+  const ul = document.getElementById('convoList');
+  if (!conversations.length) {
+    ul.innerHTML = '<li style="color:var(--muted);font-size:12px;justify-content:center">no conversations yet</li>';
+    return;
+  }
+  ul.innerHTML = conversations.map(c => `
+    <li class="${currentConvoId === c.id ? 'active' : ''}" onclick="selectConvo('${c.id}')">
+      <span>${c.title || c.id.slice(0,8) + '...'}</span>
+    </li>
+  `).join('');
+}
+
+async function selectConvo(id) {
+  currentConvoId = id;
+  renderConvos();
+  const res = await fetch(`/api/conversations/${id}/messages`);
+  const msgs = await res.json();
+  const container = document.getElementById('chatMessages');
+  container.innerHTML = msgs.map(m => `
+    <div class="message ${m.role}">${escapeHtml(m.content)}</div>
+  `).join('');
+  container.scrollTop = container.scrollHeight;
+}
+
+// Chat
+let streamingContent = '';
+let streamingEl = null;
+
+function appendChunk(text) {
+  streamingContent += text;
+  if (!streamingEl) {
+    const container = document.getElementById('chatMessages');
+    streamingEl = document.createElement('div');
+    streamingEl.className = 'message assistant';
+    container.appendChild(streamingEl);
+    container.scrollTop = container.scrollHeight;
+  }
+  streamingEl.textContent = streamingContent;
+  streamingEl.scrollIntoView({ block: 'end' });
+}
+
+function finishChunk() {
+  streamingContent = '';
+  streamingEl = null;
+  loading = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('sendBtn').textContent = 'send';
+  if (currentAgentId) loadConversations(currentAgentId);
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text || loading || !currentAgentId) return;
+
+  input.value = '';
+  loading = true;
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('sendBtn').textContent = '...';
+
+  // Show user message
+  const container = document.getElementById('chatMessages');
+  const userEl = document.createElement('div');
+  userEl.className = 'message user';
+  userEl.textContent = text;
+  container.appendChild(userEl);
+  container.scrollTop = container.scrollHeight;
+
+  // Remove empty state
+  const empty = container.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agent_id: currentAgentId,
+        conversation_id: currentConvoId,
+        message: text,
+      }),
+    });
+    const data = await res.json();
+    if (data.conversation_id) {
+      currentConvoId = data.conversation_id;
+      if (!data.streaming) {
+        loading = false;
+        document.getElementById('sendBtn').disabled = false;
+        document.getElementById('sendBtn').textContent = 'send';
+        if (currentAgentId) loadConversations(currentAgentId);
+      }
+    }
+  } catch (err) {
+    loading = false;
+    document.getElementById('sendBtn').disabled = false;
+    document.getElementById('sendBtn').textContent = 'send';
+  }
+}
+
+// Settings
+function openSettings() {
+  document.getElementById('settingsModal').classList.add('open');
+  loadAgents();
+}
+
+function closeSettings() {
+  document.getElementById('settingsModal').classList.remove('open');
+}
+
+function renderAgentSettings() {
+  const container = document.getElementById('agentListSettings');
+  container.innerHTML = agents.map(a => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+      <div><strong>${a.label}</strong><br><span style="font-size:12px;color:var(--muted)">${a.provider} · ${a.model || '-'}</span></div>
+      <button class="btn btn-sm btn-danger" onclick="deleteAgent('${a.id}')">remove</button>
+    </div>
+  `).join('');
+}
+
+function addAgentForm() {
+  document.getElementById('addAgentForm').style.display = 'block';
+}
+
+async function saveAgent() {
+  const body = {
+    id: document.getElementById('newId').value,
+    label: document.getElementById('newLabel').value,
+    provider: document.getElementById('newProvider').value,
+    base_url: document.getElementById('newUrl').value,
+    api_key: document.getElementById('newKey').value,
+    model: document.getElementById('newModel').value,
+  };
+  await fetch('/api/agents', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  document.getElementById('addAgentForm').style.display = 'none';
+  ['newId','newLabel','newUrl','newKey','newModel'].forEach(id => document.getElementById(id).value = '');
+  await loadAgents();
+  renderAgentSettings();
+}
+
+async function deleteAgent(id) {
+  if (!confirm(`delete ${id}?`)) return;
+  await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+  if (currentAgentId === id) currentAgentId = null;
+  await loadAgents();
+  renderAgentSettings();
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mission Control</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2333;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--gold:#d29922;--radius:10px;--shadow:0 1px 3px rgba(0,0,0,.3)}
+html,body{height:100dvh;overflow:hidden;background:var(--bg)}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;color:var(--text);display:flex}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.sidebar{width:280px;min-width:280px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;transition:transform .3s cubic-bezier(.4,0,.2,1);z-index:60}
+.sidebar-header{padding:16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.sidebar-header h1{font-size:15px;font-weight:700;letter-spacing:-.3px;display:flex;align-items:center;gap:6px}
+.sidebar-header h1 span{background:linear-gradient(135deg,var(--accent),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sidebar-section{padding:12px 16px 6px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);flex-shrink:0}
+.agent-list{list-style:none;overflow-y:auto;flex:1;padding:4px 8px}
+.agent-list li{padding:10px 12px;cursor:pointer;border-radius:var(--radius);margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:13px;transition:all .15s ease;border:1px solid transparent}
+.agent-list li:hover{background:var(--surface2);border-color:var(--border)}
+.agent-list li.active{background:var(--surface2);border-color:var(--accent)}
+.agent-list li .agent-info{display:flex;align-items:center;gap:8px;min-width:0}
+.agent-list li .agent-icon{font-size:18px;flex-shrink:0}
+.agent-list li .agent-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent-list li .streaming-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;transition:all .3s}
+.agent-list li .streaming-dot.idle{background:var(--border)}
+.agent-list li .streaming-dot.active{background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:55}
+.sidebar-overlay.open{display:block}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.chat-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;background:var(--surface)}
+.chat-header .hamburger{display:none;background:none;border:none;color:var(--text);font-size:20px;cursor:pointer;padding:4px;line-height:1}
+.chat-header .agent-icon{font-size:22px}
+.chat-header .chat-title{font-size:14px;font-weight:600}
+.chat-header .chat-subtitle{font-size:11px;color:var(--muted)}
+.chat-header .chat-actions{margin-left:auto;display:flex;gap:6px}
+.chat-header .chat-actions button{background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:6px 10px;cursor:pointer;font-size:11px;transition:all .15s}
+.chat-header .chat-actions button:hover{background:var(--surface2);color:var(--text)}
+.chat-messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
+.empty-state{text-align:center;color:var(--muted);margin:auto;font-size:14px;max-width:320px;line-height:1.6}
+.empty-state .empty-icon{font-size:40px;display:block;margin-bottom:12px;opacity:.5}
+.message{max-width:78%;padding:12px 16px;border-radius:var(--radius);font-size:14px;line-height:1.55;position:relative;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.message.user{align-self:flex-end;background:linear-gradient(135deg,#1a6dff,#0d5cd6);color:#fff;border-bottom-right-radius:4px}
+.message.assistant{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-bottom-left-radius:4px}
+.message .msg-time{font-size:10px;color:var(--muted);margin-top:6px;opacity:.7;text-align:right}
+.message.user .msg-time{color:rgba(255,255,255,.6)}
+.message pre{background:#0d1117;border:1px solid var(--border);border-radius:6px;padding:12px;overflow-x:auto;margin:8px 0;font-size:13px;line-height:1.4;max-height:400px;overflow-y:auto}pre code{white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;font-family:'JetBrains Mono','Fira Code',monospace;font-size:12.5px}
+.message code{background:rgba(255,255,255,.08);padding:2px 5px;border-radius:3px;font-size:13px;font-family:'JetBrains Mono','Fira Code',monospace}
+.message pre code{background:none;padding:0}
+.message p{margin:4px 0}
+.typing-indicator{display:none;align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);border-bottom-left-radius:4px;padding:14px 20px;gap:4px;margin-left:20px}
+.typing-indicator.active{display:flex}
+.typing-indicator span{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:bounce 1.4s infinite;display:inline-block}
+.typing-indicator span:nth-child(2){animation-delay:.2s}
+.typing-indicator span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+.chat-input-area{padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom,12px));border-top:1px solid var(--border);display:flex;gap:8px;background:var(--bg);flex-shrink:0}
+.chat-input-area .input-wrap{flex:1;display:flex;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);transition:border-color .2s;overflow:hidden}
+.chat-input-area .input-wrap:focus-within{border-color:var(--accent)}
+.chat-input-area input{flex:1;padding:10px 14px;border:none;background:transparent;color:var(--text);font-size:15px;outline:none;-webkit-appearance:none;min-width:0;font-family:inherit}
+.chat-input-area button{padding:10px 18px;border-radius:var(--radius);border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;min-height:44px;white-space:nowrap;flex-shrink:0;transition:all .15s}
+.chat-input-area button:hover{background:#4a96e8;transform:translateY(-1px)}
+.chat-input-area button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;width:100%;max-width:500px;max-height:85vh;overflow-y:auto;animation:fadeIn .2s ease}
+.modal h2{font-size:17px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.modal-close{float:right;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:4px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:5px}
+.form-group input,.form-group select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;outline:none;transition:border-color .2s;font-family:inherit}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent)}
+.form-group input:disabled{opacity:.5}
+.agent-setting-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:8px}
+.agent-setting-item .asi-info{min-width:0;flex:1}
+.agent-setting-item .asi-info strong{font-size:13px}
+.agent-setting-item .asi-info span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.agent-setting-item .asi-actions{display:flex;gap:6px;flex-shrink:0}
+.btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.btn{padding:9px 14px;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:12px;font-weight:600;min-height:38px;display:inline-flex;align-items:center;gap:4px;transition:all .15s;background:var(--surface);color:var(--text)}
+.btn:hover{filter:brightness(1.2)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-danger{background:var(--red);color:#fff;border-color:var(--red)}
+.btn-ghost{background:transparent;color:var(--muted);border-color:transparent}
+.btn-ghost:hover{background:var(--surface2);color:var(--text)}
+.btn-sm{padding:6px 10px;font-size:11px;min-height:30px}
+@media(max-width:768px){.sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);height:100dvh}.sidebar.open{transform:translateX(0)}.chat-header .hamburger{display:block}.message{max-width:92%}}
+</style>
+</head>
+<body>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h1>&#x2B21; <span>mc</span></h1>
+    <button class="btn btn-sm btn-ghost" onclick="toggleSettings()" title="settings" style="padding:6px 8px;font-size:16px">&#x2699;</button>
+  </div>
+  <div class="sidebar-section">agents</div>
+  <ul class="agent-list" id="agentList"></ul>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<div class="main">
+  <div class="chat-header">
+    <button class="hamburger" onclick="toggleSidebar()">&#x2630;</button>
+    <span class="agent-icon" id="headerIcon">&#x1F980;</span>
+    <div>
+      <div class="chat-title" id="headerTitle">select an agent</div>
+      <div class="chat-subtitle" id="headerSub">choose from the sidebar</div>
+    </div>
+    <div class="chat-actions">
+      <button onclick="clearChat()" title="new chat">&#x2715; new</button>
+    </div>
+  </div>
+  <div class="chat-messages" id="chatMessages">
+    <div class="empty-state">
+      <span class="empty-icon">&#x1F5E3;</span>
+      select an agent from the sidebar to start chatting
+    </div>
+  </div>
+  <div class="typing-indicator" id="typingIndicator"><span></span><span></span><span></span></div>
+  <div class="chat-input-area">
+    <div class="input-wrap">
+      <input id="chatInput" placeholder="message..." disabled autocomplete="off"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}">
+    </div>
+    <button id="sendBtn" disabled onclick="sendMessage()">send</button>
+  </div>
+</div>
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h2 style="margin:0">&#x2699; settings</h2>
+      <button class="modal-close" onclick="closeSettings()">&#x2715;</button>
+    </div>
+    <div id="agentListSettings"></div>
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
+      <button class="btn btn-sm btn-primary" onclick="showAddForm()">+ add agent</button>
+      <div id="addAgentForm" style="display:none;margin-top:14px">
+        <input type="hidden" id="editId" value="">
+        <div style="font-size:14px;font-weight:600;margin-bottom:12px" id="addFormTitle">add agent</div>
+        <div class="form-group"><label>id</label><input id="newId" placeholder="my-agent"></div>
+        <div class="form-group"><label>label</label><input id="newLabel" placeholder="My Agent"></div>
+        <div class="form-group"><label>provider</label><select id="newProvider"><option value="openai-like">OpenAI-compatible</option><option value="gemini">Gemini</option><option value="hermes">Hermes</option></select></div>
+        <div class="form-group"><label>base url</label><input id="newUrl" placeholder="https://api.openai.com/v1"></div>
+        <div class="form-group"><label>api key</label><input id="newKey" type="password" placeholder="sk-..."></div>
+        <div class="form-group"><label>model</label><input id="newModel" placeholder="gpt-4o"></div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" onclick="hideAddForm()">cancel</button>
+          <button class="btn btn-primary" onclick="saveAgent()">save</button>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row"><button class="btn btn-ghost" onclick="closeSettings()">close</button></div>
+  </div>
+</div>
+<script>
+let agents=[],currentAgentId=null,currentConvoId=null,loading=false,ws=null,streams={}
+const ICONS={virgo:'\u{1F980}','hermes-agent':'\u{1F982}',gemini:'\u264A'}
+function agentIcon(id){return ICONS[id]||'\u{1F916}'}
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebarOverlay').classList.toggle('open')}
+function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').classList.remove('open')}
+function ts(){return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+async function init(){await loadAgents();const last=localStorage.getItem('mc_agent');if(last&&agents.find(a=>a.id===last)){selectAgent(last)}else if(agents.length>0){selectAgent(agents[0].id)}connectWs()}
+init()
+function connectWs(){const p=location.protocol==='https:'?'wss:':'ws:';ws=new WebSocket(p+'//'+location.host+'/ws');ws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='chunk'&&d.conversation_id===currentConvoId)appendChunk(d.content);if(d.type==='done'&&d.conversation_id===currentConvoId)finishChunk()}catch{}};ws.onclose=()=>setTimeout(connectWs,3000)}
+async function loadAgents(){try{const r=await fetch('/api/agents');agents=await r.json();renderAgents();renderAgentSettings()}catch{}}
+function renderAgents(){document.getElementById('agentList').innerHTML=agents.filter(a=>a.enabled).map(a=>{const s=!!(streams[a.id]&&streams[a.id].active);return'<li class="'+(currentAgentId===a.id?'active':'')+'" onclick=\'selectAgent("'+a.id+'")\'><span class="agent-info"><span class="agent-icon">'+agentIcon(a.id)+'</span><span class="agent-name">'+a.label+'</span></span><span class="streaming-dot '+(s?'active':'idle')+'"></span></li>'}).join('')}
+function updateHeader(a){document.getElementById('headerIcon').textContent=agentIcon(a.id);document.getElementById('headerTitle').textContent=a.label;document.getElementById('headerSub').textContent=a.provider+(a.model?' · '+a.model:'')}
+async function selectAgent(id){if(streams[id]){streams[id].content='';streams[id].el=null}currentAgentId=id;loading=false;localStorage.setItem('mc_agent',id);document.getElementById('sendBtn').disabled=false;document.getElementById('sendBtn').textContent='send';const a=agents.find(x=>x.id===id);updateHeader(a);document.getElementById('chatInput').disabled=false;document.getElementById('chatInput').placeholder='message '+(a?a.label:id)+'...';document.getElementById('typingIndicator').classList.remove('active');renderAgents();closeSidebar();try{const r=await fetch('/api/conversations?agent_id='+id+'&limit=1');const convs=await r.json();if(id!==currentAgentId)return;if(convs.length>0){currentConvoId=convs[0].id;const mr=await fetch('/api/conversations/'+convs[0].id+'/messages');const msgs=await mr.json();if(id!==currentAgentId)return;const c=document.getElementById('chatMessages');c.innerHTML=msgs.map(m=>'<div class="message '+m.role+'">'+(m.role==='assistant'?renderMd(m.content):'<p>'+escapeHtml(m.content).replace(/\n/g,'<br>')+'</p>')+(m.role==='assistant'?'<div class="msg-time">'+ts()+'</div>':'')+'</div>').join('');c.scrollTop=c.scrollHeight}else{currentConvoId=null;document.getElementById('chatMessages').innerHTML='<div class="empty-state"><span class="empty-icon">&#x1F5E3;</span>start a new conversation</div>'}}catch(e){currentConvoId=null}}
+function clearChat(){if(!currentAgentId)return;currentConvoId=null;document.getElementById('chatMessages').innerHTML='<div class="empty-state"><span class="empty-icon">&#x1F5E3;</span>start a new conversation</div>'}
+function scrollBottom(){const el=document.getElementById('chatMessages');el.scrollTo({top:el.scrollHeight,behavior:'smooth'})}
+function appendChunk(t){if(!streams[currentAgentId])streams[currentAgentId]={content:'',el:null,active:true};const s=streams[currentAgentId];s.content+=t;document.getElementById('typingIndicator').classList.remove('active');if(!s.el){s.el=document.createElement('div');s.el.className='message assistant';document.getElementById('chatMessages').appendChild(s.el);const e=document.querySelector('.empty-state');if(e)e.remove()}s.el.innerHTML=renderMd(s.content);scrollBottom();renderAgents()}
+function finishChunk(){if(streams[currentAgentId]){streams[currentAgentId].active=false}document.getElementById('typingIndicator').classList.remove('active');loading=false;document.getElementById('sendBtn').disabled=false;document.getElementById('sendBtn').textContent='send';renderAgents()}
+async function sendMessage(){const i=document.getElementById('chatInput');const t=i.value.trim();if(!t||!currentAgentId||loading)return;i.value='';loading=true;document.getElementById('sendBtn').disabled=true;document.getElementById('sendBtn').textContent='send';const c=document.getElementById('chatMessages');const u=document.createElement('div');u.className='message user';u.innerHTML=escapeHtml(t)+'<div class="msg-time">'+ts()+'</div>';c.appendChild(u);scrollBottom();const e=c.querySelector('.empty-state');if(e)e.remove();document.getElementById('typingIndicator').classList.add('active');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent_id:currentAgentId,conversation_id:currentConvoId,message:t})});const d=await r.json();if(d.conversation_id){currentConvoId=d.conversation_id;if(streams[currentAgentId])streams[currentAgentId].active=true;else streams[currentAgentId]={content:'',el:null,active:true};renderAgents()}}catch(err){document.getElementById('typingIndicator').classList.remove('active');loading=false;document.getElementById('sendBtn').disabled=false;document.getElementById('sendBtn').textContent='send'}}
+function toggleSettings(){document.getElementById('settingsModal').classList.toggle('open');if(document.getElementById('settingsModal').classList.contains('open'))loadAgents()}
+function closeSettings(){document.getElementById('settingsModal').classList.remove('open')}
+function showAddForm(){document.getElementById('editId').value='';document.getElementById('addFormTitle').textContent='add agent';document.getElementById('newId').disabled=false;document.getElementById('addAgentForm').style.display='block';['newId','newLabel','newUrl','newKey','newModel'].forEach(i=>document.getElementById(i).value='')}
+function hideAddForm(){document.getElementById('addAgentForm').style.display='none'}
+function renderAgentSettings(){document.getElementById('agentListSettings').innerHTML=agents.map(a=>'<div class="agent-setting-item"><div class="asi-info"><strong>'+agentIcon(a.id)+' '+escapeHtml(a.label)+'</strong><span>'+a.provider+' · '+(a.model||'-')+'</span></div><div class="asi-actions"><button class="btn btn-sm" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick=\'editAgent("'+a.id+'")\'>edit</button><button class="btn btn-sm btn-danger" onclick=\'deleteAgent("'+a.id+'")\'>remove</button></div></div>').join('')}
+function editAgent(id){const a=agents.find(x=>x.id===id);if(!a)return;document.getElementById('editId').value=a.id;document.getElementById('newId').value=a.id;document.getElementById('newId').disabled=true;document.getElementById('newLabel').value=a.label||'';document.getElementById('newProvider').value=a.provider||'openai-like';document.getElementById('newUrl').value=a.base_url||'';document.getElementById('newKey').value='';document.getElementById('newModel').value=a.model||'';document.getElementById('addFormTitle').textContent='edit '+a.label;document.getElementById('addAgentForm').style.display='block'}
+async function saveAgent(){const isEdit=!!document.getElementById('editId').value;const id=isEdit?document.getElementById('editId').value:document.getElementById('newId').value;const method=isEdit?'PUT':'POST';const url=isEdit?'/api/agents/'+id:'/api/agents';await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify({id,label:document.getElementById('newLabel').value,provider:document.getElementById('newProvider').value,base_url:document.getElementById('newUrl').value,api_key:document.getElementById('newKey').value,model:document.getElementById('newModel').value})});hideAddForm();['newId','newLabel','newUrl','newKey','newModel'].forEach(i=>document.getElementById(i).value='');document.getElementById('editId').value='';document.getElementById('addFormTitle').textContent='add agent';document.getElementById('newId').disabled=false;await loadAgents()}
+async function deleteAgent(id){if(!confirm('delete '+id+'?'))return;await fetch('/api/agents/'+id,{method:'DELETE'});if(currentAgentId===id)currentAgentId=null;await loadAgents()}
+function escapeHtml(str){const d=document.createElement('div');d.textContent=str;return d.innerHTML}
+function renderMd(t){if(!t)return'';const esc=escapeHtml;const lines=t.split('\n');let html='',inBlock=false,codeBuf=[],inTable=false,tableRows=[];function flushTable(){if(tableRows.length<2)return;let h=tableRows[0].replace(/^\||\|$/g,'').split('|').map(c=>c.trim());html+='<table style="width:100%;border-collapse:collapse;margin:8px 0;font-size:13px;border:1px solid #30363d;border-radius:6px;overflow:hidden"><thead><tr>'+h.map(c=>'<th style="padding:8px 10px;text-align:left;background:#1c2333;border-bottom:2px solid #30363d;border-right:1px solid #30363d;font-weight:600">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>';for(let i=1;i<tableRows.length;i++){let cells=tableRows[i].replace(/^\||\|$/g,'').split('|').map(c=>c.trim());if(cells.every(c=>c.match(/^:?-+:?$/)))continue;html+='<tr>'+cells.map((c,j)=>'<td style="padding:6px 10px;border-bottom:1px solid #30363d;border-right:1px solid #30363d;'+(j===0?'font-weight:500':'')+'">'+esc(c)+'</td>').join('')+'</tr>'}html+='</tbody></table>';tableRows=[];inTable=false}
+function procLine(l){let line=l;line=esc(line);line=line.replace(/`([^`]+)`/g,'<code style="background:rgba(255,255,255,.08);padding:2px 5px;border-radius:3px;font-size:13px;font-family:monospace">$1</code>');line=line.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');line=line.replace(/\*([^*]+)\*/g,'<i>$1</i>');return line}
+for(let l of lines){if(l.startsWith('```')){if(inBlock){html+='<pre style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:12px;margin:8px 0;font-size:13px;line-height:1.4;max-height:400px;overflow-y:auto"><code style="white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;font-family:monospace;font-size:12.5px">'+esc(codeBuf.join('\n'))+'</code></pre>';codeBuf=[];inBlock=false}else{inBlock=true;codeBuf=[];continue}}else if(inBlock){codeBuf.push(l)}else{if(l.startsWith('|')&&l.endsWith('|')){if(!inTable){flushTable();inTable=true}tableRows.push(l)}else{if(inTable){flushTable()}if(l.trim()===''){html+='<br>'}else if(l.match(/^\d+\.\s/)){html+='<p style="margin:2px 0;padding-left:20px;text-indent:-16px">'+procLine(l)+'</p>'}else{html+=procLine(l)+'<br>'}}}}flushTable();if(inBlock){html+='<pre style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:12px;margin:8px 0;font-size:13px;line-height:1.4;max-height:400px;overflow-y:auto"><code style="white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;font-family:monospace;font-size:12.5px">'+esc(codeBuf.join('\n'))+'</code></pre>'}return html}
+</script>
+</body>
+</html>

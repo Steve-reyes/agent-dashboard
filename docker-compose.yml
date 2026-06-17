@@ -1,0 +1,8 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "127.0.0.1:4567:4567"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
